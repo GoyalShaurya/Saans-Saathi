@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saans Saathi</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>सांस साथी <span>Saans Saathi</span></h1>
+      <p data-t="sub"></p>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="hi">हिंदी</button>
+      <button data-lang="en">English</button>
+      <button data-lang="mix">Hinglish</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="home">
+      <button class="big" id="bCheck"><b><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/></svg></b><span data-t="check"></span></button>
+      <button class="big second" id="bDaily"><b><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></svg></b><span data-t="daily"></span></button>
+      <button class="link" id="bDash" data-t="dash"></button>
+    </section>
+
+    <section id="flow" hidden>
+      <div class="tools">
+        <button id="bHome" data-t="back"></button>
+        <button id="bRepeat" data-t="repeat"></button>
+        <button id="bSlow" data-t="slow"></button>
+      </div>
+      <div id="mic" class="mic" aria-live="polite"></div>
+      <h2 id="q" aria-live="polite"></h2>
+      <p id="heard" class="heard"></p>
+      <p id="hint" class="hint" role="status"></p>
+      <div id="opts" class="opts"></div>
+      <div id="result"></div>
+    </section>
+
+    <section id="dash" hidden>
+      <div class="tools"><button id="bHome2" data-t="back"></button></div>
+      <h2 data-t="dash"></h2>
+      <div class="scroll"><table id="tbl"></table></div>
+    </section>
+  </main>
+
+  <footer>Demo prototype. Sample data only. No API key needed. Not a medical device.</footer>
+  <script src="app.js"></script>
+</body>
+</html>
