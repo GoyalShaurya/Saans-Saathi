@@ -2,6 +2,8 @@
 
 A voice-first helper for TB in India. It asks people about their symptoms out loud, and during treatment it asks each day whether they took their medicine. This is a hackathon prototype. It doesn't diagnose or prescribe anything, and a health worker stays in charge.
 
+> Saans Saathi is currently a prototype focused on improving accessible, voice-first healthcare support.
+
 ## Run it
 
 Start Docker, then run this in the project folder:
