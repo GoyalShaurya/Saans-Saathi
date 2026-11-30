@@ -26,6 +26,7 @@ const T = {
     micBlocked: 'The microphone is blocked. Click the lock icon next to the address bar and allow it.',
     noMic: 'No microphone was found.', net: 'Speech recognition needs an internet connection.',
     noSpeech: 'I did not hear anything. Check that the right microphone is selected.',
+    speakNow: 'Speak now.', voice: 'Voice',
     noise: 'Background noise. Move somewhere quieter or closer to the phone.',
     nosr: 'Voice input is not supported on this browser. Please tap the buttons.',
     resTest: 'You should get a TB test at a government health centre soon.',
@@ -57,6 +58,7 @@ const T = {
     micBlocked: 'माइक्रोफ़ोन बंद है। एड्रेस बार के पास ताले के निशान पर क्लिक करके उसे चालू करें।',
     noMic: 'माइक्रोफ़ोन नहीं मिला।', net: 'आवाज़ पहचानने के लिए इंटरनेट चाहिए।',
     noSpeech: 'कुछ सुनाई नहीं दिया। जाँचिए कि सही माइक्रोफ़ोन चुना है।',
+    speakNow: 'अब बोलिए।', voice: 'आवाज़',
     noise: 'आसपास शोर है। शांत जगह जाइए या फ़ोन पास लाइए।',
     nosr: 'इस ब्राउज़र में आवाज़ से जवाब नहीं चलेगा। कृपया बटन दबाइए।',
     resTest: 'आपको जल्दी सरकारी स्वास्थ्य केंद्र में टीबी की जाँच करानी चाहिए।',
@@ -77,7 +79,7 @@ const T = {
 
 // Words we listen for, in Hindi, Hinglish and English.
 const YES = ['haan', 'han', 'ha', 'ji', 'hanji', 'yes', 'yeah', 'yep', 'theek', 'thik', 'sahi', 'हाँ', 'हां', 'हा', 'जी', 'ठीक', 'सही', 'यस', 'येस', 'ओके', 'ok', 'okay'];
-const NO = ['nahi', 'nahin', 'nhi', 'no', 'na', 'nope', 'नहीं', 'नही', 'ना', 'नो', 'नॉ', 'नहि', 'नहिं', 'नाही', 'नाहीं'];
+const NO = ['nahi', 'nahin', 'nhi', 'no', 'na', 'nope', 'नहीं', 'नही', 'ना', 'नो', 'नॉ', 'नहि', 'नहिं', 'नाही', 'नाहीं', 'नहीँ', 'nahee'];
 const NUM = {
   ek: 1, one: 1, 'एक': 1, do: 2, two: 2, 'दो': 2, teen: 3, three: 3, 'तीन': 3, char: 4, four: 4, 'चार': 4,
   paanch: 5, panch: 5, five: 5, 'पांच': 5, 'पाँच': 5, chhe: 6, six: 6, 'छह': 6, saat: 7, seven: 7, 'सात': 7, aath: 8, eight: 8, 'आठ': 8
@@ -95,7 +97,7 @@ const SEED = [
 
 let lang = 'hi';
 let L = T.hi;
-let rate = 0.9;
+let rate = 0.95;
 let run = 0;
 let rec = null;
 let pending = null;
@@ -104,6 +106,7 @@ let lastError = '';
 let patients = load('patients', SEED);
 
 const recLang = () => (lang === 'en' ? 'en-IN' : 'hi-IN');
+const ttsLang = () => (lang === 'hi' ? 'hi-IN' : 'en-IN'); // Hinglish text is English, so an English voice speaks it
 const YN = () => [[true, L.yes], [false, L.no]];
 const DUR = () => [['lt2', L.d1], ['2to4', L.d2], ['gt4', L.d3]];
 const BUCKET = { lt2: 7, '2to4': 21, gt4: 45 };
@@ -154,42 +157,78 @@ function parseAny(kind, guesses) {
   return null;
 }
 
+// Picks the clearest installed voice for the language: "Natural" voices first, then online ones.
+// A voice chosen from the menu is remembered.
+function pickVoice() {
+  const base = ttsLang().slice(0, 2);
+  const pool = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(base));
+  const saved = load('voice-' + base, '');
+  const score = (v) => (/natural/i.test(v.name) ? 6 : 0)
+    + (v.lang.replace('_', '-').toLowerCase() === ttsLang().toLowerCase() ? 3 : 0)
+    + (/online|google/i.test(v.name) ? 2 : 0);
+  return pool.find((v) => v.name === saved) || pool.sort((a, b) => score(b) - score(a))[0] || null;
+}
+
+function fillVoices() {
+  const sel = $('voiceSel');
+  if (!('speechSynthesis' in window)) { sel.hidden = true; return; }
+  const base = ttsLang().slice(0, 2);
+  const pool = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(base));
+  const best = pool.length ? pickVoice() : null;
+  sel.hidden = pool.length === 0;
+  sel.innerHTML = '';
+  pool.forEach((v) => {
+    const o = document.createElement('option');
+    o.value = v.name;
+    o.textContent = v.name;
+    o.selected = !!best && v.name === best.name;
+    sel.appendChild(o);
+  });
+}
+
 function speak(text) {
   current = text;
   return new Promise((res) => {
     if (!('speechSynthesis' in window)) return res();
+    const voice = pickVoice();
     // No voice installed for this language: show the text only instead of waiting for speech that never comes.
-    const voices = speechSynthesis.getVoices();
-    if (voices.length && !voices.some((v) => v.lang.toLowerCase().startsWith(recLang().slice(0, 2)))) return res();
+    if (speechSynthesis.getVoices().length && !voice) return res();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = recLang();
+    u.lang = voice ? voice.lang : ttsLang();
+    if (voice) u.voice = voice;
     u.rate = rate;
     u.onend = u.onerror = () => res();
     speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    setTimeout(() => speechSynthesis.speak(u), 60); // speaking straight after cancel() can drop the sentence in Chrome
     setTimeout(res, Math.min(15000, 3000 + text.length * 80));
   });
 }
 
-function listen() {
+// Listens until the answer is understood or 7 seconds pass. The mic ring and "Speak now"
+// appear only once the browser is really capturing audio, so there is no talking too early.
+function listen(kind) {
   return new Promise((res) => {
     if (!SR) return res(null);
-    rec = new SR();
-    rec.lang = recLang();
-    rec.interimResults = true;
-    rec.maxAlternatives = 5;
-    let final = null;
+    const sr = new SR();
+    rec = sr;
+    sr.lang = recLang();
+    sr.interimResults = true;
+    sr.continuous = true;
+    sr.maxAlternatives = 5;
+    let best = null;
     lastError = '';
-    const timer = setTimeout(() => quiet(() => rec.stop()), 6000);
-    rec.onresult = (e) => {
+    const timer = setTimeout(() => quiet(() => sr.stop()), 7000);
+    sr.onaudiostart = () => { $('mic').classList.add('on'); showStatus(L.speakNow); };
+    sr.onresult = (e) => {
       const r = e.results[e.results.length - 1];
       $('heard').textContent = r[0].transcript;
-      // Keep interim guesses too: a short word like "no" can end without a final result.
-      final = { text: r[0].transcript, conf: r[0].confidence, alts: Array.from(r, (a) => a.transcript) };
+      best = { text: r[0].transcript, conf: r[0].confidence, alts: Array.from(r, (a) => a.transcript) };
+      // Stop as soon as we understand it: a short word like "no" may never get a final result.
+      if (parseAny(kind, best.alts) !== null) quiet(() => sr.stop());
     };
-    rec.onerror = (e) => { lastError = e.error; };
-    rec.onend = () => { clearTimeout(timer); $('mic').classList.remove('on'); res(final); };
-    try { rec.start(); $('mic').classList.add('on'); } catch (e) { res(null); }
+    sr.onerror = (e) => { lastError = e.error; };
+    sr.onend = () => { clearTimeout(timer); $('mic').classList.remove('on'); showStatus(''); res(best); };
+    try { sr.start(); } catch (e) { res(null); }
   });
 }
 
@@ -220,7 +259,7 @@ async function getAnswer(kind, opts, voice = true) {
   for (;;) {
     const r = await new Promise((res) => {
       pending = res;
-      if (fails < 2) listen().then((v) => { if (pending === res) { pending = null; res({ voice: v }); } });
+      if (fails < 2) listen(kind).then((v) => { if (pending === res) { pending = null; res({ voice: v }); } });
     });
     if (mine !== run || r.cancel) throw CANCEL;
     if (r.tap !== undefined) return { value: r.tap, byVoice: false };
@@ -234,18 +273,20 @@ async function getAnswer(kind, opts, voice = true) {
     }
     fails++;
     const noisy = !r.voice || (r.voice.conf && r.voice.conf < 0.5);
-    hint((fails < 2 ? L.retry : L.tap) + (noisy ? ' ' + (lastError === 'no-speech' ? L.noSpeech : L.noise) : ''));
+    hint((fails < 2 ? L.retry : L.tap) + (noisy ? ' ' + (lastError === 'no-speech' || !r.voice ? L.noSpeech : L.noise) : ''));
     if (fails < 2) await speak(L.retry);
   }
 }
 
 const hint = (m) => { $('hint').textContent = m; };
+const showStatus = (m) => { $('status').textContent = m; };
 const go = (view) => ['home', 'flow', 'dash'].forEach((v) => { $(v).hidden = v !== view; });
 
 function setQ(text) {
   $('q').textContent = text;
   $('heard').textContent = '';
   $('hint').textContent = '';
+  $('status').textContent = '';
   $('result').innerHTML = '';
   $('opts').innerHTML = '';
   current = text;
@@ -347,6 +388,7 @@ function setLang(l) {
   lang = l;
   L = T[l === 'mix' ? 'en' : l];
   document.documentElement.lang = l === 'hi' ? 'hi' : 'en';
+  fillVoices();
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = L[el.dataset.t]; });
   document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === l));
   renderDash();
@@ -358,5 +400,7 @@ $('bDaily').onclick = () => startFlow(daily);
 $('bDash').onclick = () => { renderDash(); go('dash'); };
 $('bHome').onclick = $('bHome2').onclick = () => { cancelFlow(); go('home'); };
 $('bRepeat').onclick = () => speak(current);
-$('bSlow').onclick = () => { rate = rate > 0.7 ? 0.65 : 0.9; speak(current); };
+$('bSlow').onclick = () => { rate = rate > 0.8 ? 0.75 : 0.95; speak(current); };
+$('voiceSel').onchange = (e) => { save('voice-' + ttsLang().slice(0, 2), e.target.value); speak(current); };
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 setLang('hi');
