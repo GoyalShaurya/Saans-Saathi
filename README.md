@@ -2,8 +2,6 @@
 
 A voice-first helper for TB in India. It asks people about their symptoms out loud, and during treatment it asks each day whether they took their medicine. This is a hackathon prototype. It doesn't diagnose or prescribe anything, and a health worker stays in charge.
 
-> Saans Saathi is currently a prototype focused on improving accessible, voice-first healthcare support.
-
 ## Run it
 
 Start Docker, then run this in the project folder:
@@ -24,7 +22,7 @@ Daily Check-in asks whether the patient took their medicine today, why not if th
 
 The dashboard lists demo patients, each marked green, amber or red.
 
-The app works in Hindi, English and Hinglish (English text with Hindi speech recognition). It understands common Hindi and Hinglish words such as khansi, bukhar, haan, nahi and teen hafte.
+The app works in Hindi, English and Hinglish (English text with Hindi speech recognition). It understands common Hindi and Hinglish words such as khansi, bukhar, haan, nahi and teen hafte. The Voice menu next to the buttons lets you pick the clearest voice installed on the device.
 
 If nothing is heard, or the app isn't confident, it asks again and shows a background-noise hint. After two failed tries it switches that question to buttons.
 
